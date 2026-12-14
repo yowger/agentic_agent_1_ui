@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { ArrowUpIcon } from "lucide-react"
 import { useChat } from "@ai-sdk/react"
 import { DefaultChatTransport } from "ai"
 import type { FormEvent } from "react"
@@ -13,6 +14,12 @@ import {
 } from "#components/ui/message-scroller"
 import { Bubble, BubbleContent } from "#components/ui/bubble"
 import { Message, MessageContent } from "#components/ui/message"
+import {
+    InputGroup,
+    InputGroupAddon,
+    InputGroupButton,
+    InputGroupTextarea,
+} from "#components/ui/input-group"
 import { MarkdownRenderer } from "./markdown_renderer"
 import { ChatEmptyState } from "./chat_empty"
 
@@ -154,23 +161,31 @@ export default function Chat() {
 
             <form
                 onSubmit={handleSubmit}
-                className="mx-auto flex w-full max-w-3xl gap-2 border-t p-4"
+                className="mx-auto w-full max-w-3xl border-t p-4"
             >
-                <input
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    placeholder="Ask a nutrition question..."
-                    disabled={isLoading}
-                    className="min-w-0 flex-1 rounded-md border px-3 py-2"
-                />
+                <InputGroup>
+                    <InputGroupTextarea
+                        value={input}
+                        onChange={(e) => setInput(e.target.value)}
+                        placeholder="Ask a nutrition question..."
+                        disabled={isLoading}
+                        rows={1}
+                        className="min-h-8 max-h-40"
+                    />
 
-                <button
-                    type="submit"
-                    disabled={!input.trim() || isLoading}
-                    className="rounded-md bg-primary px-4 py-2 text-primary-foreground disabled:opacity-50"
-                >
-                    Send
-                </button>
+                    <InputGroupAddon align="block-end">
+                        <InputGroupButton
+                            type="submit"
+                            variant="default"
+                            size="icon-sm"
+                            className="ml-auto"
+                            disabled={!input.trim() || isLoading}
+                        >
+                            <ArrowUpIcon />
+                            <span className="sr-only">Send message</span>
+                        </InputGroupButton>
+                    </InputGroupAddon>
+                </InputGroup>
             </form>
         </div>
     )
