@@ -3,7 +3,17 @@ import { ArrowUpIcon } from "lucide-react"
 import { useChat } from "@ai-sdk/react"
 import { DefaultChatTransport } from "ai"
 import type { FormEvent } from "react"
+import { ArrowUpRightIcon, GlobeIcon } from "lucide-react"
 
+import {
+    Trace,
+    TraceCollapsible,
+    TraceCollapsibleContent,
+    TraceCollapsibleTrigger,
+    TraceIcon,
+    TraceLine,
+    TraceTitle,
+} from "#components/ui/trace"
 import {
     MessageScroller,
     MessageScrollerButton,
@@ -23,8 +33,78 @@ import {
 import { MarkdownRenderer } from "./markdown_renderer"
 import { ChatEmptyState } from "./chat_empty"
 
+type AgentStatus = {
+    type: "status"
+    status: "in_progress" | "completed"
+    message: string
+}
+
+type Source = {
+    id: string
+    type: "document" | "web" | "nutrition_database"
+    title: string
+    publisher: string
+    url: string | null
+    page: number | null
+}
+
+function Sources({ sources }: { sources: Source[] }) {
+    if (!sources.length) return null
+
+    return (
+        <Trace>
+            <TraceCollapsible defaultOpen>
+                <TraceCollapsibleTrigger>
+                    <TraceLine>
+                        <TraceIcon>
+                            <GlobeIcon />
+                        </TraceIcon>
+
+                        <TraceTitle>Used {sources.length} sources</TraceTitle>
+                    </TraceLine>
+                </TraceCollapsibleTrigger>
+
+                <TraceCollapsibleContent>
+                    <Trace>
+                        {sources.map((source) => (
+                            <a
+                                key={source.id}
+                                href={source.url ?? undefined}
+                                target="_blank"
+                                rel="noreferrer"
+                                className={
+                                    source.url
+                                        ? "block"
+                                        : "pointer-events-none block"
+                                }
+                            >
+                                <TraceLine>
+                                    <TraceTitle>{source.title}</TraceTitle>
+
+                                    {source.url && (
+                                        <TraceIcon>
+                                            <ArrowUpRightIcon />
+                                        </TraceIcon>
+                                    )}
+                                </TraceLine>
+
+                                <p className="ml-7 text-xs text-muted-foreground">
+                                    {source.publisher}
+                                    {source.page != null &&
+                                        ` · Page ${source.page}`}
+                                </p>
+                            </a>
+                        ))}
+                    </Trace>
+                </TraceCollapsibleContent>
+            </TraceCollapsible>
+        </Trace>
+    )
+}
+
 export default function Chat() {
     const [input, setInput] = useState("")
+    const [activity, setActivity] = useState<AgentStatus | null>(null)
 
     const { messages, sendMessage, status, error } = useChat({
         transport: new DefaultChatTransport({
@@ -44,6 +124,19 @@ export default function Chat() {
                 }
             },
         }),
+
+        onData(dataPart) {
+            console.log("Received data part:", dataPart)
+            if (dataPart.type === "data-status") {
+                const data = dataPart.data as AgentStatus
+
+                setActivity(data.status === "in_progress" ? data : null)
+            }
+        },
+
+        onFinish() {
+            setActivity(null)
+        },
     })
 
     const isLoading = status === "submitted" || status === "streaming"
@@ -126,17 +219,41 @@ export default function Chat() {
                                     ) : (
                                         <Message align="start">
                                             <MessageContent>
-                                                {message.parts.map(
-                                                    (part, partIndex) =>
-                                                        part.type === "text" ? (
+                                                {(
+                                                    message.parts as Array<{
+                                                        type: string
+                                                        text?: string
+                                                        data?: unknown
+                                                    }>
+                                                ).map((part, partIndex) => {
+                                                    if (part.type === "text") {
+                                                        return (
                                                             <MarkdownRenderer
                                                                 key={partIndex}
                                                                 content={
-                                                                    part.text
+                                                                    part.text ??
+                                                                    ""
                                                                 }
                                                             />
-                                                        ) : null,
-                                                )}
+                                                        )
+                                                    }
+
+                                                    if (
+                                                        part.type ===
+                                                        "data-sources"
+                                                    ) {
+                                                        return (
+                                                            <Sources
+                                                                key={partIndex}
+                                                                sources={
+                                                                    part.data as Source[]
+                                                                }
+                                                            />
+                                                        )
+                                                    }
+
+                                                    return null
+                                                })}
                                             </MessageContent>
                                         </Message>
                                     )}
@@ -147,7 +264,12 @@ export default function Chat() {
                                 <MessageScrollerItem>
                                     <Message align="start">
                                         <MessageContent>
-                                            Thinking...
+                                            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                                <span className="animate-pulse">
+                                                    {activity?.message ??
+                                                        "Thinking..."}
+                                                </span>
+                                            </div>
                                         </MessageContent>
                                     </Message>
                                 </MessageScrollerItem>
