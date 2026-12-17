@@ -2,8 +2,9 @@ import { useState } from "react"
 import { ArrowUpIcon } from "lucide-react"
 import { useChat } from "@ai-sdk/react"
 import { DefaultChatTransport } from "ai"
-import type { FormEvent } from "react"
 import { ArrowUpRightIcon, GlobeIcon } from "lucide-react"
+import { v4 as uuidv4 } from "uuid"
+import type { FormEvent } from "react"
 
 import {
     Trace,
@@ -32,6 +33,8 @@ import {
 } from "#components/ui/input-group"
 import { MarkdownRenderer } from "./markdown_renderer"
 import { ChatEmptyState } from "./chat_empty"
+
+const convo_id = uuidv4()
 
 type AgentStatus = {
     type: "status"
@@ -120,7 +123,10 @@ export default function Chat() {
                         .join("") ?? ""
 
                 return {
-                    body: { question },
+                    body: {
+                        question,
+                        conversation_id: convo_id,
+                    },
                 }
             },
         }),
@@ -240,7 +246,8 @@ export default function Chat() {
 
                                                     if (
                                                         part.type ===
-                                                        "data-sources"
+                                                            "data-sources" &&
+                                                        status === "ready"
                                                     ) {
                                                         return (
                                                             <Sources
